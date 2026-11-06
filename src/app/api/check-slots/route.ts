@@ -14,6 +14,12 @@ export async function GET(req: NextRequest) {
     if (!settings || !settings.registrationOpen) {
       return NextResponse.json({ available: false, message: 'Registration is closed' });
     }
+    // Auto-delete registrations older than 10 days
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await prisma.registration.deleteMany({
+      where: { createdAt: { lt: tenDaysAgo } }
+    });
+
 
     if (settings.registrationMode === 'GENDER') {
       if (!gender || (gender !== 'Male' && gender !== 'Female')) {

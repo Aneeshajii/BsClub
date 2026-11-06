@@ -5,6 +5,12 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
   try {
+    // Auto-delete registrations older than 10 days
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await prisma.registration.deleteMany({
+      where: { createdAt: { lt: tenDaysAgo } }
+    });
+
     let settings = await prisma.settings.findUnique({
       where: { id: 1 }
     });

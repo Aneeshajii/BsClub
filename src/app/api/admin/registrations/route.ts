@@ -29,6 +29,12 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Auto-delete registrations older than 10 days
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await prisma.registration.deleteMany({
+      where: { createdAt: { lt: tenDaysAgo } }
+    });
+
     const url = new URL(req.url);
     const mode = url.searchParams.get('mode');
     
@@ -52,6 +58,12 @@ export async function DELETE(req: NextRequest) {
   }
 
   try {
+    // Auto-delete registrations older than 10 days
+    const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+    await prisma.registration.deleteMany({
+      where: { createdAt: { lt: tenDaysAgo } }
+    });
+
     const url = new URL(req.url);
     const mode = url.searchParams.get('mode');
     

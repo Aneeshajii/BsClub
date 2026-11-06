@@ -80,6 +80,12 @@ export async function POST(req: NextRequest) {
         throw new Error('Registration is completely closed.');
       }
 
+      // Auto-delete registrations older than 10 days
+      const tenDaysAgo = new Date(Date.now() - 10 * 24 * 60 * 60 * 1000);
+      await tx.registration.deleteMany({
+        where: { createdAt: { lt: tenDaysAgo } }
+      });
+
       if (settings.registrationMode === 'GENDER') {
         if (!gender || (gender !== 'Male' && gender !== 'Female')) {
           throw new Error('Invalid gender');
