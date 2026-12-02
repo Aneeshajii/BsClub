@@ -21,8 +21,8 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    const maleCount = await prisma.registration.count({ where: { gender: 'Male' } });
-    const femaleCount = await prisma.registration.count({ where: { gender: 'Female' } });
+    const maleCount = await prisma.registration.count({ where: { gender: 'Male', venue: null, tournamentCategory: null } });
+    const femaleCount = await prisma.registration.count({ where: { gender: 'Female', venue: null, tournamentCategory: null } });
     const venue1MaleCount = await prisma.registration.count({ where: { venue: settings.venue1Name, gender: 'Male' } });
     const venue1FemaleCount = await prisma.registration.count({ where: { venue: settings.venue1Name, gender: 'Female' } });
     const venue2MaleCount = await prisma.registration.count({ where: { venue: settings.venue2Name, gender: 'Male' } });
@@ -40,7 +40,14 @@ export async function GET(req: NextRequest) {
       } 
     });
 
-    const totalCount = await prisma.registration.count();
+    const activeModeWhere =
+      settings.registrationMode === 'TOURNAMENT'
+        ? { tournamentCategory: { not: null } }
+        : settings.registrationMode === 'VENUE_AND_GENDER'
+          ? { venue: { not: null } }
+          : { venue: null, tournamentCategory: null };
+
+    const totalCount = await prisma.registration.count({ where: activeModeWhere });
 
     const maxMale = settings.maxMale ?? 29;
     const maxFemale = settings.maxFemale ?? 29;
@@ -113,10 +120,9 @@ export async function GET(req: NextRequest) {
     });
   } catch (error) {
     console.error('Error fetching status:', error);
-    return NextResponse.json({
-      settings: { id: 1, maxMale: 29, maxFemale: 29, registrationOpen: true, qrCodeImageUrl: '', announcementTitle: '', announcementMessage: '', announcementEnabled: false, registrationMode: 'GENDER', venue1Name: 'Khel Academy, Kazhakuttom (10:00 to 12:00)', venue1MaxMale: 15, venue1MaxFemale: 15, venue2Name: 'Falcon Academy (10:30 to 12:30)', venue2MaxMale: 15, venue2MaxFemale: 15, mensDoublesMax: 15, womensDoublesMax: 15, mixedDoublesMax: 15 },
-      counts: { male: 0, female: 0, venue1Male: 0, venue1Female: 0, venue2Male: 0, venue2Female: 0, mensDoubles: 0, womensDoubles: 0, mixedDoubles: 0, total: 0 },
-      status: { isMaleFull: false, isFemaleFull: false, isVenue1MaleFull: false, isVenue1FemaleFull: false, isVenue2MaleFull: false, isVenue2FemaleFull: false, isMensDoublesFull: false, isWomensDoublesFull: false, isMixedDoublesFull: false, isRegistrationFull: false, isOpen: true }
-    });
+    return NextResponse.json(
+      { error: 'Failed to load status from database' },
+      { status: 500 }
+    );
   }
 }

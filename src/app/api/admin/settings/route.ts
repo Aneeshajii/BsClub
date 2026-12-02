@@ -124,6 +124,8 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    const existingSettings = await prisma.settings.findUnique({ where: { id: 1 } });
+
     const settings = await prisma.settings.upsert({
       where: { id: 1 },
       update: {
@@ -166,6 +168,26 @@ export async function PUT(req: NextRequest) {
         mixedDoublesMax: typeof mixedDoublesMax === 'number' ? mixedDoublesMax : 15
       }
     });
+
+    // Keep existing venue registrations synced if a venue name was edited
+    const oldV1 = existingSettings?.venue1Name;
+    const oldV2 = existingSettings?.venue2Name;
+    const newV1 = settings.venue1Name;
+    const newV2 = settings.venue2Name;
+
+    if (oldV1 && newV1 && oldV2 && newV2 && oldV1 === newV2 && oldV2 === newV1 && oldV1 !== oldV2) {
+      const tempVenue = `__SWAP_${Date.now()}__`;
+      await prisma.registration.updateMany({ where: { venue: oldV1 }, data: { venue: tempVenue } });
+      await prisma.registration.updateMany({ where: { venue: oldV2 }, data: { venue: newV2 } });
+      await prisma.registration.updateMany({ where: { venue: tempVenue }, data: { venue: newV1 } });
+    } else {
+      if (oldV1 && newV1 && oldV1 !== newV1) {
+        await prisma.registration.updateMany({ where: { venue: oldV1 }, data: { venue: newV1 } });
+      }
+      if (oldV2 && newV2 && oldV2 !== newV2) {
+        await prisma.registration.updateMany({ where: { venue: oldV2 }, data: { venue: newV2 } });
+      }
+    }
 
     return NextResponse.json(settings);
   } catch (error) {

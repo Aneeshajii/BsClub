@@ -25,7 +25,7 @@ export async function GET(req: NextRequest) {
       if (!gender || (gender !== 'Male' && gender !== 'Female')) {
         return NextResponse.json({ error: 'Invalid gender' }, { status: 400 });
       }
-      const count = await prisma.registration.count({ where: { gender } });
+      const count = await prisma.registration.count({ where: { gender, venue: null, tournamentCategory: null } });
       const max = gender === 'Male' ? settings.maxMale : settings.maxFemale;
       if (count >= max) {
         return NextResponse.json({ available: false, message: 'Full' });

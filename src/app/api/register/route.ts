@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     // 3. Start database transaction for registration limits and final insert
     const result = await prisma.$transaction(async (tx) => {
       // Lock the Settings row to serialize concurrent transactions and prevent seat race conditions
-      const settingsRaw = await tx.$queryRaw<any[]>`SELECT id, "maxMale", "maxFemale", "registrationOpen", "registrationMode", "venue1Name", "venue1MaxMale", "venue1MaxFemale", "venue2Name", "venue2MaxMale", "venue2MaxFemale" FROM "Settings" WHERE id = 1 FOR UPDATE`;
+      const settingsRaw = await tx.$queryRaw<any[]>`SELECT id, "maxMale", "maxFemale", "registrationOpen", "registrationMode", "venue1Name", "venue1MaxMale", "venue1MaxFemale", "venue2Name", "venue2MaxMale", "venue2MaxFemale", "mensDoublesMax", "womensDoublesMax", "mixedDoublesMax" FROM "Settings" WHERE id = 1 FOR UPDATE`;
       let settings = settingsRaw?.[0];
       
       if (!settings) {
@@ -90,8 +90,8 @@ export async function POST(req: NextRequest) {
         if (!gender || (gender !== 'Male' && gender !== 'Female')) {
           throw new Error('Invalid gender');
         }
-        const maleCount = await tx.registration.count({ where: { gender: 'Male' } });
-        const femaleCount = await tx.registration.count({ where: { gender: 'Female' } });
+        const maleCount = await tx.registration.count({ where: { gender: 'Male', venue: null, tournamentCategory: null } });
+        const femaleCount = await tx.registration.count({ where: { gender: 'Female', venue: null, tournamentCategory: null } });
 
         if (gender === 'Male' && maleCount >= settings.maxMale) {
           throw new Error('Male registrations are full.');

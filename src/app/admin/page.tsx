@@ -11,6 +11,7 @@ export default function AdminPage() {
   const [registrations, setRegistrations] = useState<any[]>([]);
   const [status, setStatus] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState('');
   
   const [limits, setLimits] = useState({ 
     maxMale: 29, maxFemale: 29, 
@@ -53,12 +54,19 @@ export default function AdminPage() {
     }
   }, [authenticated]);
 
+  const activeMode = status?.settings?.registrationMode || limits.registrationMode;
+
   const fetchData = async () => {
     setLoading(true);
+    setFetchError('');
     try {
       // Fetch status first to determine the current registration mode
       const resStat = await fetch('/api/status', { cache: 'no-store' });
       const statData = await resStat.json();
+      if (!resStat.ok || !statData?.settings) {
+        setFetchError('Failed to load latest counts from database. Please try refreshing.');
+        return;
+      }
       
       const currentMode = statData.settings?.registrationMode || 'GENDER';
 
@@ -74,6 +82,11 @@ export default function AdminPage() {
         return;
       }
 
+      if (!resReg.ok) {
+        setFetchError('Failed to load registrations from database. Please try refreshing.');
+        return;
+      }
+
       const regData = await resReg.json();
 
       setRegistrations(regData);
@@ -84,14 +97,14 @@ export default function AdminPage() {
         registrationOpen: statData.settings.registrationOpen,
         registrationMode: statData.settings.registrationMode || 'GENDER',
         venue1Name: statData.settings.venue1Name || '',
-        venue1MaxMale: statData.settings.venue1MaxMale || 15,
-        venue1MaxFemale: statData.settings.venue1MaxFemale || 15,
+        venue1MaxMale: statData.settings.venue1MaxMale ?? 15,
+        venue1MaxFemale: statData.settings.venue1MaxFemale ?? 15,
         venue2Name: statData.settings.venue2Name || '',
-        venue2MaxMale: statData.settings.venue2MaxMale || 15,
-        venue2MaxFemale: statData.settings.venue2MaxFemale || 15,
-        mensDoublesMax: statData.settings.mensDoublesMax || 15,
-        womensDoublesMax: statData.settings.womensDoublesMax || 15,
-        mixedDoublesMax: statData.settings.mixedDoublesMax || 15,
+        venue2MaxMale: statData.settings.venue2MaxMale ?? 15,
+        venue2MaxFemale: statData.settings.venue2MaxFemale ?? 15,
+        mensDoublesMax: statData.settings.mensDoublesMax ?? 15,
+        womensDoublesMax: statData.settings.womensDoublesMax ?? 15,
+        mixedDoublesMax: statData.settings.mixedDoublesMax ?? 15,
         qrCodeImageUrl: statData.settings.qrCodeImageUrl || '',
         announcementTitle: statData.settings.announcementTitle || '',
         announcementMessage: statData.settings.announcementMessage || '',
@@ -101,6 +114,7 @@ export default function AdminPage() {
       sessionStorage.setItem('bsclub-admin-settings', JSON.stringify(nextLimits));
     } catch (err) {
       console.error(err);
+      setFetchError('Failed to connect to database. Please try refreshing.');
     } finally {
       setLoading(false);
     }
@@ -133,17 +147,17 @@ export default function AdminPage() {
   };
 
   const handleDeleteAll = async () => {
-    const confirmMessage = `Are you sure you want to delete all registrations for the currently selected registration mode (${limits.registrationMode})?\n\nThis action cannot be undone.`;
+    const confirmMessage = `Are you sure you want to delete all registrations for the currently active registration mode (${activeMode})?\n\nThis action cannot be undone.`;
     if (!confirm(confirmMessage)) return;
 
     try {
-      const res = await fetch(`/api/admin/registrations?mode=${limits.registrationMode}`, {
+      const res = await fetch(`/api/admin/registrations?mode=${activeMode}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${password}` }
       });
       const data = await res.json();
       if (data.success) {
-        alert(`Successfully deleted ${data.count} registrations for mode: ${limits.registrationMode}`);
+        alert(`Successfully deleted ${data.count} registrations for mode: ${activeMode}`);
         fetchData();
       } else {
         alert('Failed to delete all registrations');
@@ -271,11 +285,11 @@ export default function AdminPage() {
       console.error("Could not load logo", e);
     }
     
-    const tableColumn = limits.registrationMode === 'TOURNAMENT'
+    const tableColumn = activeMode === 'TOURNAMENT'
       ? ["Name", "Age", "Partner", "P. Age", "Phone", "Category", "Email", "Registered Before", "Level"]
       : ["Name", "Age", "Phone", "Category", "Email", "Registered Before", "Level"];
     
-    if (limits.registrationMode === 'TOURNAMENT') {
+    if (activeMode === 'TOURNAMENT') {
       const mens = registrations.filter(r => r.tournamentCategory === "Men's Doubles");
       const womens = registrations.filter(r => r.tournamentCategory === "Women's Doubles");
       const mixed = registrations.filter(r => r.tournamentCategory === "Mixed Doubles" || r.playingMixedDoubles);
@@ -399,55 +413,61 @@ export default function AdminPage() {
       </header>
 
       <div className="admin-container animate-fade-in">
+        {fetchError && (
+          <div style={{ backgroundColor: '#fed7d7', color: '#822727', padding: '1rem 1.25rem', borderRadius: '8px', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', fontWeight: 600 }}>
+            <span>⚠️ {fetchError}</span>
+            <button onClick={fetchData} style={{ padding: '0.4rem 0.9rem', background: '#c53030', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', fontWeight: 700 }}>Retry</button>
+          </div>
+        )}
         
         <div className="stats-grid">
           <div className="stat-card">
             <div style={{ color: '#718096', fontWeight: 700 }}>Total Registrations</div>
             <div className="stat-value">{status?.counts?.total || 0}</div>
           </div>
-          {limits.registrationMode === 'GENDER' ? (
+          {activeMode === 'GENDER' ? (
             <>
               <div className="stat-card">
                 <div style={{ color: '#718096', fontWeight: 700 }}>Male (Registered / Limit)</div>
-                <div className="stat-value">{status?.counts?.male || 0} / {limits.maxMale || 0}</div>
+                <div className="stat-value">{status?.counts?.male || 0} / {status?.settings?.maxMale ?? limits.maxMale ?? 0}</div>
               </div>
               <div className="stat-card">
                 <div style={{ color: '#718096', fontWeight: 700 }}>Female (Registered / Limit)</div>
-                <div className="stat-value">{status?.counts?.female || 0} / {limits.maxFemale || 0}</div>
+                <div className="stat-value">{status?.counts?.female || 0} / {status?.settings?.maxFemale ?? limits.maxFemale ?? 0}</div>
               </div>
             </>
-          ) : limits.registrationMode === 'VENUE_AND_GENDER' ? (
+          ) : activeMode === 'VENUE_AND_GENDER' ? (
             <>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
-                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{limits.venue1Name || 'Venue 1'} (Male)</div>
-                <div className="stat-value">{status?.counts?.venue1Male || 0} / {limits.venue1MaxMale || 0}</div>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{status?.settings?.venue1Name || limits.venue1Name || 'Venue 1'} (Male)</div>
+                <div className="stat-value">{status?.counts?.venue1Male || 0} / {status?.settings?.venue1MaxMale ?? limits.venue1MaxMale ?? 0}</div>
               </div>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
-                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{limits.venue1Name || 'Venue 1'} (Female)</div>
-                <div className="stat-value">{status?.counts?.venue1Female || 0} / {limits.venue1MaxFemale || 0}</div>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{status?.settings?.venue1Name || limits.venue1Name || 'Venue 1'} (Female)</div>
+                <div className="stat-value">{status?.counts?.venue1Female || 0} / {status?.settings?.venue1MaxFemale ?? limits.venue1MaxFemale ?? 0}</div>
               </div>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
-                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{limits.venue2Name || 'Venue 2'} (Male)</div>
-                <div className="stat-value">{status?.counts?.venue2Male || 0} / {limits.venue2MaxMale || 0}</div>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{status?.settings?.venue2Name || limits.venue2Name || 'Venue 2'} (Male)</div>
+                <div className="stat-value">{status?.counts?.venue2Male || 0} / {status?.settings?.venue2MaxMale ?? limits.venue2MaxMale ?? 0}</div>
               </div>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
-                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{limits.venue2Name || 'Venue 2'} (Female)</div>
-                <div className="stat-value">{status?.counts?.venue2Female || 0} / {limits.venue2MaxFemale || 0}</div>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>{status?.settings?.venue2Name || limits.venue2Name || 'Venue 2'} (Female)</div>
+                <div className="stat-value">{status?.counts?.venue2Female || 0} / {status?.settings?.venue2MaxFemale ?? limits.venue2MaxFemale ?? 0}</div>
               </div>
             </>
           ) : (
             <>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
                 <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>Men's Doubles</div>
-                <div className="stat-value">{status?.counts?.mensDoubles || 0} / {limits.mensDoublesMax || 0}</div>
+                <div className="stat-value">{status?.counts?.mensDoubles || 0} / {status?.settings?.mensDoublesMax ?? limits.mensDoublesMax ?? 0}</div>
               </div>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
                 <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>Women's Doubles</div>
-                <div className="stat-value">{status?.counts?.womensDoubles || 0} / {limits.womensDoublesMax || 0}</div>
+                <div className="stat-value">{status?.counts?.womensDoubles || 0} / {status?.settings?.womensDoublesMax ?? limits.womensDoublesMax ?? 0}</div>
               </div>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
                 <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>Mixed Doubles</div>
-                <div className="stat-value">{status?.counts?.mixedDoubles || 0} / {limits.mixedDoublesMax || 0}</div>
+                <div className="stat-value">{status?.counts?.mixedDoubles || 0} / {status?.settings?.mixedDoublesMax ?? limits.mixedDoublesMax ?? 0}</div>
               </div>
             </>
           )}
@@ -655,10 +675,10 @@ export default function AdminPage() {
             <div className="admin-controls" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
               <h3 style={{ flex: 1 }}>Registrations Data</h3>
               <button className="btn" onClick={exportToPDF} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem' }}>Export to PDF</button>
-              <button className="btn" onClick={handleDeleteAll} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem', background: '#e53e3e', borderColor: '#c53030' }}>Delete All ({limits.registrationMode})</button>
+              <button className="btn" onClick={handleDeleteAll} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem', background: '#e53e3e', borderColor: '#c53030' }}>Delete All ({activeMode})</button>
             </div>
             
-            {limits.registrationMode === 'TOURNAMENT' ? (
+            {activeMode === 'TOURNAMENT' ? (
               <>
                 {(() => {
                   const mens = registrations.filter(r => r.tournamentCategory === "Men's Doubles");
@@ -698,7 +718,7 @@ export default function AdminPage() {
                                   <tr key={reg.id}>
                                     <td style={{ fontWeight: 700 }}>{reg.registrationId}</td>
                                     <td>{reg.name} (Age: {reg.age || '-'})<br/><small style={{ color: '#718096' }}>{reg.email}</small><br/><small style={{ color: '#718096' }}>{reg.level}</small><br/><small style={{ color: '#718096' }}>{reg.phone}</small></td>
-                                    <td>{partnerName ? <>{partnerName} (Age: {useMixedDetails ? reg.mixedPartnerAge : reg.partnerAge || '-'})<br/><small style={{ color: '#718096' }}>{partnerEmail}</small><br/><small style={{ color: '#718096' }}>{partnerLevel}</small></> : '-'}</td>
+                                    <td>{partnerName ? <>{partnerName} (Age: {(useMixedDetails ? reg.mixedPartnerAge : reg.partnerAge) || '-'})<br/><small style={{ color: '#718096' }}>{partnerEmail}</small><br/><small style={{ color: '#718096' }}>{partnerLevel}</small></> : '-'}</td>
                                     <td>
                                       <span className="badge" style={{ backgroundColor: '#fed7d7', color: '#822727' }}>
                                         {isMixed ? "Mixed Doubles" : reg.tournamentCategory}
