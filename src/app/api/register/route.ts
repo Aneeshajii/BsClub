@@ -67,7 +67,7 @@ export async function POST(req: NextRequest) {
     // 3. Start database transaction for registration limits and final insert
     const result = await prisma.$transaction(async (tx) => {
       // Lock the Settings row to serialize concurrent transactions and prevent seat race conditions
-      const settingsRaw = await tx.$queryRaw<any[]>`SELECT id, "maxMale", "maxFemale", "registrationOpen", "registrationMode", "venue1Name", "venue1MaxMale", "venue1MaxFemale", "venue2Name", "venue2MaxMale", "venue2MaxFemale", "mensDoublesMax", "womensDoublesMax", "mixedDoublesMax" FROM "Settings" WHERE id = 1 FOR UPDATE`;
+      const settingsRaw = await tx.$queryRaw<any[]>`SELECT id, "maxMale", "maxFemale", "registrationOpen", "registrationMode", "venue1Name", "venue1MaxMale", "venue1MaxFemale", "venue2Name", "venue2MaxMale", "venue2MaxFemale", "mensDoublesMax", "womensDoublesMax", "mixedDoublesMax", "combinedTournamentMax" FROM "Settings" WHERE id = 1 FOR UPDATE`;
       let settings = settingsRaw?.[0];
       
       if (!settings) {
@@ -90,8 +90,8 @@ export async function POST(req: NextRequest) {
         if (!gender || (gender !== 'Male' && gender !== 'Female')) {
           throw new Error('Invalid gender');
         }
-        const maleCount = await tx.registration.count({ where: { gender: 'Male', venue: null, tournamentCategory: null } });
-        const femaleCount = await tx.registration.count({ where: { gender: 'Female', venue: null, tournamentCategory: null } });
+        const maleCount = await tx.registration.count({ where: { gender: 'Male', venue: null, tournamentCategory: null, isCombinedTournament: false } });
+        const femaleCount = await tx.registration.count({ where: { gender: 'Female', venue: null, tournamentCategory: null, isCombinedTournament: false } });
 
         if (gender === 'Male' && maleCount >= settings.maxMale) {
           throw new Error('Male registrations are full.');
@@ -106,7 +106,7 @@ export async function POST(req: NextRequest) {
         if (!gender || (gender !== 'Male' && gender !== 'Female')) {
           throw new Error('Invalid gender selection');
         }
-        const venueCount = await tx.registration.count({ where: { venue, gender } });
+        const venueCount = await tx.registration.count({ where: { venue, gender, isCombinedTournament: false } });
         let max = 15;
         if (venue === settings.venue1Name) {
           max = gender === 'Male' ? settings.venue1MaxMale : settings.venue1MaxFemale;
@@ -125,10 +125,13 @@ export async function POST(req: NextRequest) {
         let tournamentCount = 0;
         if (tournamentCategory === "Mixed Doubles") {
           tournamentCount = await tx.registration.count({ 
-            where: { OR: [{ tournamentCategory: "Mixed Doubles" }, { playingMixedDoubles: true }] } 
+            where: { 
+              isCombinedTournament: false,
+              OR: [{ tournamentCategory: "Mixed Doubles" }, { playingMixedDoubles: true }] 
+            } 
           });
         } else {
-          tournamentCount = await tx.registration.count({ where: { tournamentCategory } });
+          tournamentCount = await tx.registration.count({ where: { tournamentCategory, isCombinedTournament: false } });
         }
 
         let max = 15;
@@ -143,6 +146,7 @@ export async function POST(req: NextRequest) {
         if (playingMixedDoubles) {
           const mixedCount = await tx.registration.count({ 
             where: { 
+              isCombinedTournament: false,
               OR: [
                 { tournamentCategory: "Mixed Doubles" },
                 { playingMixedDoubles: true }
@@ -153,8 +157,18 @@ export async function POST(req: NextRequest) {
             throw new Error(`Mixed Doubles registrations are full.`);
           }
         }
+      } else if (settings.registrationMode === 'COMBINED_TOURNAMENT') {
+        if (!tournamentCategory || !["Men's Doubles", "Women's Doubles", "Mixed Doubles"].includes(tournamentCategory)) {
+          throw new Error('Invalid pair category');
+        }
+        const combinedCount = await tx.registration.count({ where: { isCombinedTournament: true } });
+        const max = settings.combinedTournamentMax ?? 32;
+        if (combinedCount >= max) {
+          throw new Error('Combined Tournament registrations are full.');
+        }
       }
 
+      const isAnyTournament = settings.registrationMode === 'TOURNAMENT' || settings.registrationMode === 'COMBINED_TOURNAMENT';
 
       // 4. Create the registration record
       const tempId = `TEMP-${Date.now()}-${Math.random()}`;
@@ -163,7 +177,7 @@ export async function POST(req: NextRequest) {
         data: {
           name,
           phone,
-          gender: settings.registrationMode !== 'TOURNAMENT' ? (gender || null) : null,
+          gender: !isAnyTournament ? (gender || null) : null,
           venue: settings.registrationMode === 'VENUE_AND_GENDER' ? venue : null,
           registeredBefore: registeredBefore || null,
           level: level || null,
@@ -175,7 +189,8 @@ export async function POST(req: NextRequest) {
           partnerLevel: partnerLevel || null,
           userPhotoUrl: userPhotoUrl || null,
           partnerPhotoUrl: partnerPhotoUrl || null,
-          tournamentCategory: settings.registrationMode === 'TOURNAMENT' ? tournamentCategory : null,
+          tournamentCategory: isAnyTournament ? tournamentCategory : null,
+          isCombinedTournament: settings.registrationMode === 'COMBINED_TOURNAMENT',
           playingMixedDoubles: settings.registrationMode === 'TOURNAMENT' ? playingMixedDoubles : false,
           mixedPartnerName: mixedPartnerName || null,
           mixedPartnerEmail: mixedPartnerEmail || null,

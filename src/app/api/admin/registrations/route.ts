@@ -13,12 +13,14 @@ function isAuthenticated(req: NextRequest) {
 }
 
 function getWhereClause(mode: string | null) {
-  if (mode === 'TOURNAMENT') {
-    return { tournamentCategory: { not: null } };
+  if (mode === 'COMBINED_TOURNAMENT') {
+    return { isCombinedTournament: true };
+  } else if (mode === 'TOURNAMENT') {
+    return { tournamentCategory: { not: null }, isCombinedTournament: false };
   } else if (mode === 'VENUE_AND_GENDER') {
-    return { venue: { not: null } };
+    return { venue: { not: null }, isCombinedTournament: false };
   } else if (mode === 'GENDER') {
-    return { venue: null, tournamentCategory: null };
+    return { venue: null, tournamentCategory: null, isCombinedTournament: false };
   }
   return {}; // fallback to all if mode not provided
 }

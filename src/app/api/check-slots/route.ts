@@ -20,12 +20,11 @@ export async function GET(req: NextRequest) {
       where: { createdAt: { lt: tenDaysAgo } }
     });
 
-
     if (settings.registrationMode === 'GENDER') {
       if (!gender || (gender !== 'Male' && gender !== 'Female')) {
         return NextResponse.json({ error: 'Invalid gender' }, { status: 400 });
       }
-      const count = await prisma.registration.count({ where: { gender, venue: null, tournamentCategory: null } });
+      const count = await prisma.registration.count({ where: { gender, venue: null, tournamentCategory: null, isCombinedTournament: false } });
       const max = gender === 'Male' ? settings.maxMale : settings.maxFemale;
       if (count >= max) {
         return NextResponse.json({ available: false, message: 'Full' });
@@ -37,7 +36,7 @@ export async function GET(req: NextRequest) {
       if (!gender || (gender !== 'Male' && gender !== 'Female')) {
         return NextResponse.json({ error: 'Invalid gender' }, { status: 400 });
       }
-      const count = await prisma.registration.count({ where: { venue, gender } });
+      const count = await prisma.registration.count({ where: { venue, gender, isCombinedTournament: false } });
       let max = 15;
       if (venue === settings.venue1Name) {
         max = gender === 'Male' ? settings.venue1MaxMale : settings.venue1MaxFemale;
@@ -51,10 +50,13 @@ export async function GET(req: NextRequest) {
       let tournamentCount = 0;
       if (tournamentCategory === "Mixed Doubles") {
         tournamentCount = await prisma.registration.count({ 
-          where: { OR: [{ tournamentCategory: "Mixed Doubles" }, { playingMixedDoubles: true }] } 
+          where: { 
+            isCombinedTournament: false,
+            OR: [{ tournamentCategory: "Mixed Doubles" }, { playingMixedDoubles: true }] 
+          } 
         });
       } else {
-        tournamentCount = await prisma.registration.count({ where: { tournamentCategory } });
+        tournamentCount = await prisma.registration.count({ where: { tournamentCategory, isCombinedTournament: false } });
       }
       
       let max = 15;
@@ -63,6 +65,12 @@ export async function GET(req: NextRequest) {
       else if (tournamentCategory === "Mixed Doubles") max = settings.mixedDoublesMax;
       
       if (tournamentCount >= max) {
+        return NextResponse.json({ available: false, message: 'Full' });
+      }
+    } else if (settings.registrationMode === 'COMBINED_TOURNAMENT') {
+      const combinedCount = await prisma.registration.count({ where: { isCombinedTournament: true } });
+      const max = settings.combinedTournamentMax ?? 32;
+      if (combinedCount >= max) {
         return NextResponse.json({ available: false, message: 'Full' });
       }
     }

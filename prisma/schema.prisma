@@ -26,6 +26,7 @@ model Registration {
   userPhotoUrl         String?
   partnerPhotoUrl      String?
   tournamentCategory   String? // e.g. "Men's Doubles", "Women's Doubles", "Mixed Doubles"
+  isCombinedTournament Boolean @default(false)
   playingMixedDoubles  Boolean @default(false)
   mixedPartnerName     String?
   mixedPartnerEmail    String?
@@ -41,7 +42,7 @@ model Settings {
   id                  Int     @id @default(1)
   maxMale             Int     @default(29)
   maxFemale           Int     @default(29)
-  registrationMode    String  @default("GENDER") // "GENDER", "VENUE_AND_GENDER", "TOURNAMENT"
+  registrationMode    String  @default("GENDER") // "GENDER", "VENUE_AND_GENDER", "TOURNAMENT", "COMBINED_TOURNAMENT"
   venue1Name          String  @default("Khel Academy, Kazhakuttom (10:00 to 12:00)")
   venue1MaxMale       Int     @default(15)
   venue1MaxFemale     Int     @default(15)
@@ -51,6 +52,7 @@ model Settings {
   mensDoublesMax      Int     @default(15)
   womensDoublesMax    Int     @default(15)
   mixedDoublesMax     Int     @default(15)
+  combinedTournamentMax Int   @default(32)
   registrationOpen    Boolean @default(true)
   qrCodeImageUrl      String  @default("")
   announcementTitle   String  @default("")

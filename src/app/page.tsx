@@ -76,7 +76,7 @@ export default function RegistrationPage() {
 
   const handleCategorySelect = async (type: 'VENUE' | 'GENDER', val: string) => {
     const isVenueAndGender = status?.settings?.registrationMode === 'VENUE_AND_GENDER';
-    const isTournament = status?.settings?.registrationMode === 'TOURNAMENT';
+    const isTournament = status?.settings?.registrationMode === 'TOURNAMENT' || status?.settings?.registrationMode === 'COMBINED_TOURNAMENT';
     
     let newFormData = { ...formData };
     if (isTournament) {
@@ -217,7 +217,7 @@ export default function RegistrationPage() {
     e.preventDefault();
     setError('');
 
-    const isTournament = status?.settings?.registrationMode === 'TOURNAMENT';
+    const isTournament = status?.settings?.registrationMode === 'TOURNAMENT' || status?.settings?.registrationMode === 'COMBINED_TOURNAMENT';
 
     if (isTournament) {
       if (!formData.name || !formData.phone || !formData.tournamentCategory || !formData.registeredBefore || !formData.level || !screenshot || !formData.partnerName || !formData.partnerLevel || !userPhoto || !partnerPhoto) {
@@ -229,7 +229,7 @@ export default function RegistrationPage() {
         return;
       }
 
-      if (formData.playingMixedDoubles) {
+      if (status?.settings?.registrationMode === 'TOURNAMENT' && formData.playingMixedDoubles) {
         if (!formData.mixedPartnerName || !formData.mixedPartnerLevel || !mixedPartnerPhoto) {
           setError('Please fill all Mixed Doubles partner details and upload their image.');
           return;
@@ -272,8 +272,8 @@ export default function RegistrationPage() {
         if (userPhoto) form.append('userPhoto', userPhoto);
         if (partnerPhoto) form.append('partnerPhoto', partnerPhoto);
         
-        form.append('playingMixedDoubles', formData.playingMixedDoubles.toString());
-        if (formData.playingMixedDoubles) {
+        form.append('playingMixedDoubles', (status?.settings?.registrationMode === 'TOURNAMENT' && formData.playingMixedDoubles).toString());
+        if (status?.settings?.registrationMode === 'TOURNAMENT' && formData.playingMixedDoubles) {
           form.append('mixedPartnerName', formData.mixedPartnerName);
           form.append('mixedPartnerEmail', formData.mixedPartnerEmail);
           if (formData.mixedPartnerAge) form.append('mixedPartnerAge', formData.mixedPartnerAge);
@@ -470,14 +470,16 @@ export default function RegistrationPage() {
 
             <div className="form-group">
               <label>
-                {status?.settings?.registrationMode === 'TOURNAMENT' 
+                {status?.settings?.registrationMode === 'COMBINED_TOURNAMENT'
+                  ? 'Pair Category (Combined Tournament)'
+                  : status?.settings?.registrationMode === 'TOURNAMENT' 
                   ? 'Tournament Category' 
                   : status?.settings?.registrationMode === 'VENUE_AND_GENDER' 
                     ? 'Venue' 
                     : 'Gender'}
               </label>
               <div className="radio-group">
-                {status?.settings?.registrationMode === 'TOURNAMENT' ? (
+                {(status?.settings?.registrationMode === 'TOURNAMENT' || status?.settings?.registrationMode === 'COMBINED_TOURNAMENT') ? (
                   <>
                     {["Men's Doubles", "Women's Doubles", "Mixed Doubles"].map(cat => (
                       <div 
@@ -526,7 +528,7 @@ export default function RegistrationPage() {
                   </>
                 )}
               </div>
-              {status?.settings?.registrationMode === 'TOURNAMENT' && checkingSlots && (
+              {(status?.settings?.registrationMode === 'TOURNAMENT' || status?.settings?.registrationMode === 'COMBINED_TOURNAMENT') && checkingSlots && (
                 <div style={{ textAlign: 'center', marginTop: '1rem', color: '#718096', fontStyle: 'italic' }}>Checking slot availability...</div>
               )}
             </div>
@@ -558,9 +560,9 @@ export default function RegistrationPage() {
               <div style={{ textAlign: 'center', marginTop: '1rem', color: '#718096', fontStyle: 'italic' }}>Checking slot availability...</div>
             )}
 
-            {status?.settings?.registrationMode === 'TOURNAMENT' && slotAvailable && (
-              <div className="animate-fade-in" style={{ animationDuration: '0.6s', background: '#f8fafc', padding: '1.5rem', borderRadius: '12px', marginBottom: '2rem' }}>
-                <h3 style={{ marginBottom: '1.5rem', color: 'var(--primary)' }}>Partner Details</h3>
+            {(status?.settings?.registrationMode === 'TOURNAMENT' || status?.settings?.registrationMode === 'COMBINED_TOURNAMENT') && slotAvailable && (
+              <div className="animate-fade-in" style={{ animationDuration: '0.6s', background: 'rgba(255, 255, 255, 0.05)', border: '1px solid rgba(255, 255, 255, 0.2)', padding: '1.5rem', borderRadius: '12px', marginBottom: '2rem' }}>
+                <h3 style={{ marginBottom: '1.5rem', color: '#d08cfc' }}>Partner Details</h3>
                 
                 <div className="form-group">
                   <label>Partner's Name</label>
@@ -617,9 +619,9 @@ export default function RegistrationPage() {
                   </select>
                 </div>
                 
-                {(formData.tournamentCategory === "Men's Doubles" || formData.tournamentCategory === "Women's Doubles") && (
-                  <div className="form-group" style={{ marginTop: '2rem', padding: '1.5rem', background: '#fff', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                    <label style={{ fontSize: '1.1rem', color: 'var(--primary)', marginBottom: '1rem' }}>Would you like to register for another event? (Mixed Doubles)</label>
+                {status?.settings?.registrationMode === 'TOURNAMENT' && (formData.tournamentCategory === "Men's Doubles" || formData.tournamentCategory === "Women's Doubles") && (
+                  <div className="form-group" style={{ marginTop: '2rem', padding: '1.5rem', background: 'rgba(255, 255, 255, 0.05)', borderRadius: '8px', border: '1px solid rgba(255, 255, 255, 0.2)' }}>
+                    <label style={{ fontSize: '1.1rem', color: '#d08cfc', marginBottom: '1rem' }}>Would you like to register for another event? (Mixed Doubles)</label>
                     <div className="radio-group">
                       <div 
                         className={`radio-card ${formData.playingMixedDoubles === true ? 'selected' : ''}`}
@@ -637,7 +639,7 @@ export default function RegistrationPage() {
                       </div>
                     </div>
                     
-                    {formData.playingMixedDoubles && (
+                    {status?.settings?.registrationMode === 'TOURNAMENT' && formData.playingMixedDoubles && (
                       <div className="animate-fade-in" style={{ marginTop: '1.5rem' }}>
                         <div className="form-group">
                           <label>Mixed Doubles Partner's Name</label>
@@ -699,7 +701,7 @@ export default function RegistrationPage() {
                 )}
 
                 <div style={{ marginTop: '2rem' }}>
-                  <h4 style={{ marginBottom: '1rem', color: 'var(--text-dark)', fontWeight: 700 }}>Upload images for verification</h4>
+                  <h4 style={{ marginBottom: '1rem', color: '#d08cfc', fontWeight: 700 }}>Upload images for verification</h4>
                   
                   <div className="form-group">
                     <label>Your Image</label>
@@ -731,7 +733,7 @@ export default function RegistrationPage() {
                     </div>
                   </div>
 
-                  {formData.playingMixedDoubles && (
+                  {status?.settings?.registrationMode === 'TOURNAMENT' && formData.playingMixedDoubles && (
                     <div className="form-group animate-fade-in">
                       <label>Mixed Partner's Image</label>
                       <div className="file-upload-wrapper">

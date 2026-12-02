@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import DrawsModal from '@/components/DrawsModal';
 
 export default function AdminPage() {
   const [password, setPassword] = useState('');
@@ -18,12 +19,13 @@ export default function AdminPage() {
     registrationMode: 'GENDER',
     venue1Name: '', venue1MaxMale: 15, venue1MaxFemale: 15,
     venue2Name: '', venue2MaxMale: 15, venue2MaxFemale: 15,
-    mensDoublesMax: 15, womensDoublesMax: 15, mixedDoublesMax: 15,
+    mensDoublesMax: 15, womensDoublesMax: 15, mixedDoublesMax: 15, combinedTournamentMax: 32,
     registrationOpen: true, qrCodeImageUrl: '', announcementTitle: '', announcementMessage: '', announcementEnabled: false 
   });
   
   const [selectedScreenshot, setSelectedScreenshot] = useState<string | null>(null);
   const [qrImageFile, setQrImageFile] = useState<File | null>(null);
+  const [showDrawsModal, setShowDrawsModal] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -105,6 +107,7 @@ export default function AdminPage() {
         mensDoublesMax: statData.settings.mensDoublesMax ?? 15,
         womensDoublesMax: statData.settings.womensDoublesMax ?? 15,
         mixedDoublesMax: statData.settings.mixedDoublesMax ?? 15,
+        combinedTournamentMax: statData.settings.combinedTournamentMax ?? 32,
         qrCodeImageUrl: statData.settings.qrCodeImageUrl || '',
         announcementTitle: statData.settings.announcementTitle || '',
         announcementMessage: statData.settings.announcementMessage || '',
@@ -184,6 +187,7 @@ export default function AdminPage() {
       formData.append('mensDoublesMax', limits.mensDoublesMax.toString());
       formData.append('womensDoublesMax', limits.womensDoublesMax.toString());
       formData.append('mixedDoublesMax', limits.mixedDoublesMax.toString());
+      formData.append('combinedTournamentMax', limits.combinedTournamentMax.toString());
       formData.append('announcementTitle', limits.announcementTitle);
       formData.append('announcementMessage', limits.announcementMessage);
       formData.append('announcementEnabled', limits.announcementEnabled.toString());
@@ -213,6 +217,7 @@ export default function AdminPage() {
         mensDoublesMax: savedSettings.mensDoublesMax ?? limits.mensDoublesMax,
         womensDoublesMax: savedSettings.womensDoublesMax ?? limits.womensDoublesMax,
         mixedDoublesMax: savedSettings.mixedDoublesMax ?? limits.mixedDoublesMax,
+        combinedTournamentMax: savedSettings.combinedTournamentMax ?? limits.combinedTournamentMax,
         qrCodeImageUrl: savedSettings.qrCodeImageUrl ?? limits.qrCodeImageUrl,
         announcementTitle: savedSettings.announcementTitle ?? limits.announcementTitle,
         announcementMessage: savedSettings.announcementMessage ?? limits.announcementMessage,
@@ -285,11 +290,11 @@ export default function AdminPage() {
       console.error("Could not load logo", e);
     }
     
-    const tableColumn = activeMode === 'TOURNAMENT'
+    const tableColumn = (activeMode === 'TOURNAMENT' || activeMode === 'COMBINED_TOURNAMENT')
       ? ["Name", "Age", "Partner", "P. Age", "Phone", "Category", "Email", "Registered Before", "Level"]
       : ["Name", "Age", "Phone", "Category", "Email", "Registered Before", "Level"];
     
-    if (activeMode === 'TOURNAMENT') {
+    if (activeMode === 'TOURNAMENT' || activeMode === 'COMBINED_TOURNAMENT') {
       const mens = registrations.filter(r => r.tournamentCategory === "Men's Doubles");
       const womens = registrations.filter(r => r.tournamentCategory === "Women's Doubles");
       const mixed = registrations.filter(r => r.tournamentCategory === "Mixed Doubles" || r.playingMixedDoubles);
@@ -327,9 +332,13 @@ export default function AdminPage() {
         currentY = (doc as any).lastAutoTable.finalY + 15;
       };
 
-      drawTable(mens, "Men's Doubles", false);
+      if (activeMode === 'COMBINED_TOURNAMENT') {
+        drawTable(registrations, "Combined Doubles Tournament", false);
+      } else {
+        drawTable(mens, "Men's Doubles", false);
       drawTable(womens, "Women's Doubles", false);
-      drawTable(mixed, "Mixed Doubles", true);
+        drawTable(mixed, "Mixed Doubles", true);
+      }
       
     } else {
       const tableRows: any[] = [];
@@ -436,6 +445,19 @@ export default function AdminPage() {
                 <div className="stat-value">{status?.counts?.female || 0} / {status?.settings?.maxFemale ?? limits.maxFemale ?? 0}</div>
               </div>
             </>
+          ) : activeMode === 'COMBINED_TOURNAMENT' ? (
+            <>
+              <div className="stat-card" style={{ overflow: 'hidden' }}>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>Combined Teams (Reg / Limit)</div>
+                <div className="stat-value">{status?.counts?.combinedTournament || 0} / {status?.settings?.combinedTournamentMax ?? limits.combinedTournamentMax ?? 32}</div>
+              </div>
+              <div className="stat-card" style={{ overflow: 'hidden' }}>
+                <div style={{ color: '#718096', fontWeight: 700, whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>Pairs Breakdown</div>
+                <div className="stat-value" style={{ fontSize: '1.15rem' }}>
+                  M: {status?.counts?.combinedMens || 0} · W: {status?.counts?.combinedWomens || 0} · Mix: {status?.counts?.combinedMixed || 0}
+                </div>
+              </div>
+            </>
           ) : activeMode === 'VENUE_AND_GENDER' ? (
             <>
               <div className="stat-card" style={{ overflow: 'hidden' }}>
@@ -531,6 +553,7 @@ export default function AdminPage() {
                   <option value="GENDER">Gender (Male/Female)</option>
                   <option value="VENUE_AND_GENDER">Venue + Gender</option>
                   <option value="TOURNAMENT">Tournament</option>
+                  <option value="COMBINED_TOURNAMENT">Combined Tournament (All Doubles Together)</option>
                 </select>
               </div>
 
@@ -552,6 +575,18 @@ export default function AdminPage() {
                       className="form-control admin-input" 
                       value={limits.maxFemale}
                       onChange={e => setLimits({...limits, maxFemale: parseInt(e.target.value) || 0})}
+                    />
+                  </div>
+                </>
+              ) : limits.registrationMode === 'COMBINED_TOURNAMENT' ? (
+                <>
+                  <div className="form-group">
+                    <label>Max Combined Teams Limit</label>
+                    <input 
+                      type="number" 
+                      className="form-control admin-input" 
+                      value={limits.combinedTournamentMax}
+                      onChange={e => setLimits({...limits, combinedTournamentMax: parseInt(e.target.value) || 0})}
                     />
                   </div>
                 </>
@@ -672,13 +707,16 @@ export default function AdminPage() {
           </div>
 
           <div style={{ flex: '3 1 600px' }}>
-            <div className="admin-controls" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+            <div className="admin-controls" style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
               <h3 style={{ flex: 1 }}>Registrations Data</h3>
+              {(activeMode === 'TOURNAMENT' || activeMode === 'COMBINED_TOURNAMENT') && (
+                <button className="btn" onClick={() => setShowDrawsModal(true)} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem', background: '#553c9a', borderColor: '#44337a' }}>Pools & Draws</button>
+              )}
               <button className="btn" onClick={exportToPDF} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem' }}>Export to PDF</button>
               <button className="btn" onClick={handleDeleteAll} style={{ width: 'auto', padding: '0.8rem 1.5rem', fontSize: '1rem', background: '#e53e3e', borderColor: '#c53030' }}>Delete All ({activeMode})</button>
             </div>
             
-            {activeMode === 'TOURNAMENT' ? (
+            {(activeMode === 'TOURNAMENT' || activeMode === 'COMBINED_TOURNAMENT') ? (
               <>
                 {(() => {
                   const mens = registrations.filter(r => r.tournamentCategory === "Men's Doubles");
@@ -754,9 +792,15 @@ export default function AdminPage() {
 
                   return (
                     <>
-                      {renderTable(mens, "Men's Doubles", false)}
+                      {activeMode === 'COMBINED_TOURNAMENT' ? (
+                        renderTable(registrations, "Combined Doubles Tournament", false)
+                      ) : (
+                        <>
+                          {renderTable(mens, "Men's Doubles", false)}
                       {renderTable(womens, "Women's Doubles", false)}
-                      {renderTable(mixed, "Mixed Doubles", true)}
+                          {renderTable(mixed, "Mixed Doubles", true)}
+                        </>
+                      )}
                     </>
                   );
                 })()}
@@ -820,6 +864,13 @@ export default function AdminPage() {
         </div>
 
       </div>
+
+      <DrawsModal
+        isOpen={showDrawsModal}
+        onClose={() => setShowDrawsModal(false)}
+        registrations={registrations}
+        activeMode={activeMode}
+      />
 
       {selectedScreenshot && (
         <div className="modal-overlay" onClick={() => setSelectedScreenshot(null)}>

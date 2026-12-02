@@ -41,6 +41,7 @@ export async function PUT(req: NextRequest) {
     let mensDoublesMax: number | undefined;
     let womensDoublesMax: number | undefined;
     let mixedDoublesMax: number | undefined;
+    let combinedTournamentMax: number | undefined;
 
     if (contentType.includes('multipart/form-data')) {
       const formData = await req.formData();
@@ -61,6 +62,7 @@ export async function PUT(req: NextRequest) {
       const mensDoublesMaxVal = Number(formData.get('mensDoublesMax'));
       const womensDoublesMaxVal = Number(formData.get('womensDoublesMax'));
       const mixedDoublesMaxVal = Number(formData.get('mixedDoublesMax'));
+      const combinedTournamentMaxVal = formData.get('combinedTournamentMax') !== null ? Number(formData.get('combinedTournamentMax')) : NaN;
 
       maxMale = typeof maxMaleValue === 'string' ? Number(maxMaleValue) : undefined;
       maxFemale = typeof maxFemaleValue === 'string' ? Number(maxFemaleValue) : undefined;
@@ -78,6 +80,7 @@ export async function PUT(req: NextRequest) {
       mensDoublesMax = !isNaN(mensDoublesMaxVal) ? mensDoublesMaxVal : undefined;
       womensDoublesMax = !isNaN(womensDoublesMaxVal) ? womensDoublesMaxVal : undefined;
       mixedDoublesMax = !isNaN(mixedDoublesMaxVal) ? mixedDoublesMaxVal : undefined;
+      combinedTournamentMax = !isNaN(combinedTournamentMaxVal) ? combinedTournamentMaxVal : undefined;
 
       if (qrCodeImage instanceof File && qrCodeImage.size > 0) {
         qrCodeImageUrl = await saveUploadedFile(qrCodeImage);
@@ -101,6 +104,10 @@ export async function PUT(req: NextRequest) {
           venue2Name = typeof body.venue2Name === 'string' ? body.venue2Name : undefined;
           venue2MaxMale = typeof body.venue2MaxMale === 'number' ? body.venue2MaxMale : undefined;
           venue2MaxFemale = typeof body.venue2MaxFemale === 'number' ? body.venue2MaxFemale : undefined;
+          mensDoublesMax = typeof body.mensDoublesMax === 'number' ? body.mensDoublesMax : undefined;
+          womensDoublesMax = typeof body.womensDoublesMax === 'number' ? body.womensDoublesMax : undefined;
+          mixedDoublesMax = typeof body.mixedDoublesMax === 'number' ? body.mixedDoublesMax : undefined;
+          combinedTournamentMax = typeof body.combinedTournamentMax === 'number' ? body.combinedTournamentMax : undefined;
         } catch {
           const params = new URLSearchParams(rawBody);
           maxMale = params.has('maxMale') ? Number(params.get('maxMale') ?? '') : undefined;
@@ -120,6 +127,7 @@ export async function PUT(req: NextRequest) {
           mensDoublesMax = params.has('mensDoublesMax') ? Number(params.get('mensDoublesMax')) : undefined;
           womensDoublesMax = params.has('womensDoublesMax') ? Number(params.get('womensDoublesMax')) : undefined;
           mixedDoublesMax = params.has('mixedDoublesMax') ? Number(params.get('mixedDoublesMax')) : undefined;
+          combinedTournamentMax = params.has('combinedTournamentMax') ? Number(params.get('combinedTournamentMax')) : undefined;
         }
       }
     }
@@ -145,7 +153,8 @@ export async function PUT(req: NextRequest) {
         venue2MaxFemale: !isNaN(venue2MaxFemale as number) ? venue2MaxFemale : undefined,
         mensDoublesMax: !isNaN(mensDoublesMax as number) ? mensDoublesMax : undefined,
         womensDoublesMax: !isNaN(womensDoublesMax as number) ? womensDoublesMax : undefined,
-        mixedDoublesMax: !isNaN(mixedDoublesMax as number) ? mixedDoublesMax : undefined
+        mixedDoublesMax: !isNaN(mixedDoublesMax as number) ? mixedDoublesMax : undefined,
+        combinedTournamentMax: !isNaN(combinedTournamentMax as number) ? combinedTournamentMax : undefined
       },
       create: {
         id: 1,
@@ -165,7 +174,8 @@ export async function PUT(req: NextRequest) {
         venue2MaxFemale: typeof venue2MaxFemale === 'number' ? venue2MaxFemale : 15,
         mensDoublesMax: typeof mensDoublesMax === 'number' ? mensDoublesMax : 15,
         womensDoublesMax: typeof womensDoublesMax === 'number' ? womensDoublesMax : 15,
-        mixedDoublesMax: typeof mixedDoublesMax === 'number' ? mixedDoublesMax : 15
+        mixedDoublesMax: typeof mixedDoublesMax === 'number' ? mixedDoublesMax : 15,
+        combinedTournamentMax: typeof combinedTournamentMax === 'number' ? combinedTournamentMax : 32
       }
     });
 
